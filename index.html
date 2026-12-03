@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Plataforma conversacional de demostración con memoria: n8n, AWS Lambda, RDS MySQL y OpenAI.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#11152a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.n8n.cloud http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Inteli Chat · IA con memoria</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="visually-hidden-focusable skip-link" href="#entrada">Saltar al cuadro de mensaje</a>
+
+  <div class="app-body">
+    <!-- ===== Panel lateral ===== -->
+    <aside class="offcanvas-lg offcanvas-start panel" tabindex="-1" id="panel-conversaciones" aria-labelledby="titulo-panel">
+      <div class="offcanvas-header">
+        <h2 class="offcanvas-title h6" id="titulo-panel">Conversaciones</h2>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#panel-conversaciones" aria-label="Cerrar"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column p-0">
+        <div class="marca">
+          <span class="marca-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg>
+          </span>
+          <div class="marca-texto">
+            <span class="marca-nombre">Inteli Chat</span>
+            <span class="marca-sub">IA con memoria</span>
+          </div>
+        </div>
+
+        <form id="form-nueva" class="nueva" novalidate>
+          <h2 class="panel-seccion" id="titulo-panel-lg">Nueva conversación</h2>
+          <label class="form-label" for="sel-tema">Tema</label>
+          <select id="sel-tema" class="form-select form-select-sm mb-2" required></select>
+          <label class="form-label" for="txt-titulo">Título <span class="opcional">(opcional)</span></label>
+          <input id="txt-titulo" class="form-control form-control-sm mb-3" type="text" maxlength="120" autocomplete="off" placeholder="Ej. Dudas de VPC">
+          <button class="btn btn-nueva w-100" type="submit" id="btn-nueva">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nueva conversación
+          </button>
+        </form>
+
+        <div class="panel-lista-cab">
+          <h2 class="panel-seccion m-0">Recientes</h2>
+          <button class="btn-refrescar" type="button" id="btn-refrescar" title="Actualizar lista">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span>Actualizar</span>
+          </button>
+        </div>
+        <nav class="flex-grow-1 overflow-auto lista-scroll" aria-label="Lista de conversaciones">
+          <ul class="lista-conv" id="lista-conversaciones"></ul>
+          <p class="lista-vacia" id="lista-vacia" hidden>Aún no hay conversaciones. Crea la primera.</p>
+        </nav>
+        <div class="panel-pie">
+          <span class="estado-lista" id="estado-lista" role="status"></span>
+          <span class="panel-aviso">Demo pública · datos compartidos</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== Área de chat ===== -->
+    <main class="chat" aria-labelledby="titulo-conversacion">
+      <header class="chat-cabecera">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button class="btn-icono d-lg-none" type="button" id="btn-panel" data-bs-toggle="offcanvas" data-bs-target="#panel-conversaciones" aria-controls="panel-conversaciones">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <span class="visually-hidden">Abrir conversaciones</span>
+          </button>
+          <div class="min-w-0">
+            <h1 class="chat-titulo text-truncate" id="titulo-conversacion">Selecciona o crea una conversación</h1>
+            <small class="chat-subtitulo text-truncate d-block" id="subtitulo-conversacion"></small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-none">
+          <span class="estado-pill estado-secondary" id="estado-conexion" role="status">Listo</span>
+          <label class="visually-hidden" for="sel-integracion">Integración de IA</label>
+          <select id="sel-integracion" class="form-select form-select-sm sel-integracion" title="Ruta de IA en n8n">
+            <option value="http">IA · HTTP</option>
+            <option value="nativo">IA · OpenAI</option>
+          </select>
+        </div>
+      </header>
+
+      <div class="demo-aviso" role="region" aria-label="Aviso de modo demostración">
+        <span class="demo-tag" id="badge-demo">DEMO</span>
+        <span>Las conversaciones son <strong>compartidas y públicas</strong>.<span class="d-none d-sm-inline"> No escribas datos personales, contraseñas ni información confidencial.</span><span class="d-sm-none"> No escribas datos personales.</span></span>
+      </div>
+
+      <div id="mensajes" class="mensajes" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensajes de la conversación" tabindex="0">
+        <div class="vacio" id="vacio">
+          <div class="vacio-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+          </div>
+          <p class="vacio-titulo">Hola, ¿qué quieres aprender hoy?</p>
+          <p class="vacio-texto">El asistente recuerda lo que se dijo antes dentro de la misma conversación.</p>
+          <ol class="pasos">
+            <li><span>1</span>Elige un tema</li>
+            <li><span>2</span>Crea la conversación</li>
+            <li><span>3</span>Pregunta lo que quieras</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="banner-error" id="banner" role="alert" hidden>
+        <span id="banner-texto"></span>
+        <button type="button" class="btn btn-sm btn-reintentar ms-2" id="btn-reintentar" hidden>Reintentar</button>
+        <button type="button" class="btn-close btn-close-sm ms-auto" id="btn-cerrar-banner" aria-label="Cerrar aviso"></button>
+      </div>
+
+      <form id="form-envio" class="envio" novalidate>
+        <div class="compositor">
+          <label class="visually-hidden" for="entrada">Escribe tu pregunta</label>
+          <textarea id="entrada" rows="1" maxlength="2000" placeholder="Escribe tu pregunta…" aria-describedby="contador" disabled></textarea>
+          <button class="btn-enviar" type="submit" id="btn-enviar" disabled>
+            <span class="spinner-border spinner-border-sm" id="spinner" aria-hidden="true" hidden></span>
+            <svg class="icono-enviar" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span id="txt-enviar" class="visually-hidden">Enviar</span>
+          </button>
+        </div>
+        <div class="envio-pie">
+          <small class="atajos"><kbd>Enter</kbd> envía · <kbd>Mayús</kbd>+<kbd>Enter</kbd> salto de línea</small>
+          <small id="contador" aria-live="off">0 / 500</small>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+  <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+</body>
+</html>
